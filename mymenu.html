@@ -217,7 +217,19 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
   dialog.sheet { width: 100%; margin: auto 0 0; border-radius: 20px 20px 0 0; }
   .sheet-inner { max-height: 88vh; }
 }
-@media print { .toolbar, .rail, .cartbar, #random, .qty-slot { display: none !important; } body { padding-bottom: 0; } }
+.fab {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 7;
+  display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--accent); color: var(--accent-text); font-size: 24px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+.fab-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+  background: var(--text); color: var(--bg); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center;
+}
+@media (max-width: 720px) { body.has-cart .fab { bottom: calc(80px + env(safe-area-inset-bottom)); } }  /* 窄屏时让到点单栏上面 */
+.cook-progress { display: block; color: var(--muted); font-size: 12px; }
+#dish-cook[aria-pressed="true"] { background: var(--soft); color: var(--accent); border-color: var(--accent); }
+@media print { .toolbar, .rail, .cartbar, .fab, #random, .qty-slot { display: none !important; } body { padding-bottom: 0; } }
 </style>
 </head>
 <body>
@@ -288,8 +300,23 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
       <div id="dish-checklist" class="checklist" hidden></div>
     </div>
     <div class="sheet-foot">
+      <button id="dish-cook" class="btn btn-ghost" type="button" aria-pressed="false"></button>
       <div id="dish-qty" class="qty-slot big"></div>
     </div>
+  </div>
+</dialog>
+
+<button id="cooking-fab" class="fab" type="button" hidden aria-label="正在做的菜">
+  <span aria-hidden="true">🍳</span><span id="cooking-badge" class="fab-badge" hidden></span>
+</button>
+
+<dialog id="cook-dialog" class="sheet" aria-labelledby="cook-title">
+  <div class="sheet-inner" tabindex="-1" autofocus>
+    <div class="sheet-head">
+      <div><h2 id="cook-title">🍳 正在做</h2><p class="eyebrow">点菜名回到做法，做好了点 ✓</p></div>
+      <button class="icon-btn" type="button" data-close aria-label="关闭">✕</button>
+    </div>
+    <div class="sheet-body"><ul id="cook-list" class="cart-list"></ul></div>
   </div>
 </dialog>
 
@@ -479,6 +506,8 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
     if (d.checklist) { recipe.hidden = true; renderChecklist(d); }
     $('dish-qty').dataset.qty = d.name;
     renderQty($('dish-qty'));
+    currentDish = d;
+    renderCookButton();
     if (!dishDialog.open) dishDialog.showModal();
     dishDialog.querySelector('.sheet-body').scrollTop = 0;
   }
@@ -496,7 +525,12 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
     }
     const size = Math.min(saved.size, Math.max(c.sizes.length - 1, 0));
     const done = new Set(saved.done);
-    const save = () => { saved.done = [...done]; checks[d.name] = saved; store.set(CHECK_KEY, checks); };
+    const save = () => {
+      saved.done = [...done];
+      checks[d.name] = saved;
+      store.set(CHECK_KEY, checks);
+      if (cookDialog.open) refreshCooking();  // 从「正在做」列表打开的菜，同步更新列表里的步骤进度
+    };
     const textOf = parts => parts.map(p => Array.isArray(p) ? el('b', 'amt', p[size]) : document.createTextNode(p));
 
     const bar = el('div', 'checklist-bar');
@@ -567,6 +601,7 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
             save();
             updateProgress();
             if (box.checked && done.size === total) toast('全部完成啦 🎉');
+            else if (box.checked && setCooking(d.name, true)) toast('已放到右下角 🍳，随时点它回来');
           });
           label.append(box, text);
           li.append(label);
@@ -579,6 +614,64 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
     root.replaceChildren(...nodes);
     updateProgress();
   }
+
+  // --- 正在做：点「开始做」或勾选清单步骤后，右下角出现🍳，随时回到这道菜 ---
+  const COOK_KEY = 'bistro-cooking';
+  const cooking = store.get(COOK_KEY, []).filter(n => byName.has(n));  // 菜单更新后去掉已删除的菜
+  const cookDialog = $('cook-dialog'), fab = $('cooking-fab');
+  let currentDish = null;  // 详情里正在看的菜
+  function setCooking(name, on) {
+    const i = cooking.indexOf(name);
+    if (on === (i >= 0)) return false;
+    if (on) cooking.push(name); else cooking.splice(i, 1);
+    store.set(COOK_KEY, cooking);
+    refreshCooking();
+    return true;
+  }
+  function cookProgress(d) {
+    const c = d.checklist, saved = c && checks[d.name];
+    if (!c) return '';
+    const total = c.sections.reduce((n, s) => n + s.items.filter(it => it.k === 'check').length, 0);
+    return (saved && saved.v === c.v ? saved.done.length : 0) + ' / ' + total + ' 步';
+  }
+  function renderCookButton() {
+    const b = $('dish-cook'), on = !!currentDish && cooking.includes(currentDish.name);
+    b.textContent = on ? '✓ 做完了' : '🍳 开始做';
+    b.setAttribute('aria-pressed', String(on));
+  }
+  function refreshCooking() {
+    fab.hidden = !cooking.length;
+    $('cooking-badge').hidden = cooking.length < 2;
+    $('cooking-badge').textContent = cooking.length;
+    if (currentDish) renderCookButton();
+    $('cook-list').replaceChildren(...cooking.map(name => {
+      const d = byName.get(name);
+      const open = el('button', 'meal-name', name);
+      open.type = 'button';
+      open.addEventListener('click', () => openDish(d));
+      const info = el('div', 'meal-item');
+      info.append(open);
+      if (d.checklist) info.append(el('span', 'cook-progress', '📋 ' + cookProgress(d)));
+      const finish = el('button', 'icon-btn', '✓');
+      finish.type = 'button';
+      finish.setAttribute('aria-label', '做完了：' + name);
+      finish.addEventListener('click', () => setCooking(name, false));
+      const li = el('li');
+      li.append(info, finish);
+      return li;
+    }));
+    if (!cooking.length && cookDialog.open) cookDialog.close();
+  }
+  $('dish-cook').addEventListener('click', () => {
+    const on = !cooking.includes(currentDish.name);
+    setCooking(currentDish.name, on);
+    toast(on ? '已放到右下角 🍳，随时点它回来' : '做好啦，辛苦了 👏');
+  });
+  // 只做一道菜时直接打开它；多道菜时先列出来
+  fab.addEventListener('click', () => {
+    if (cooking.length === 1) openDish(byName.get(cooking[0]));
+    else { refreshCooking(); cookDialog.showModal(); }
+  });
 
   // --- 随机配菜：选好荤菜/素菜/主食各几道，随机配一桌（不重复） ---
   const MEAL_KEY = 'bistro-meal';
@@ -700,6 +793,7 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
     document.querySelectorAll('[data-qty]').forEach(renderQty);
     const portions = names.reduce((sum, n) => sum + cart[n], 0);
     $('cartbar').hidden = !names.length;
+    document.body.classList.toggle('has-cart', names.length > 0);
     $('cart-badge').textContent = portions;
     $('cart-summary').textContent = '已点 ' + names.length + ' 道菜';
     $('cart-empty').hidden = names.length > 0;
@@ -749,7 +843,11 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
     dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
     dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
   });
-  dishDialog.addEventListener('close', () => { $('dish-qty').dataset.qty = ''; renderQty($('dish-qty')); });
+  dishDialog.addEventListener('close', () => {
+    $('dish-qty').dataset.qty = '';
+    renderQty($('dish-qty'));
+    currentDish = null;
+  });
 
   let toastTimer;
   function toast(message) {
@@ -765,6 +863,7 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
 
   apply();
   refreshCart();
+  refreshCooking();
 })();
 </script>
 </body>
