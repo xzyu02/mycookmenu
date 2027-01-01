@@ -205,23 +205,19 @@ PAGE = """<!DOCTYPE html>
 <title>{{title}}</title>
 <script>
   // 尽早套用保存的主题，避免页面先闪一下默认配色
-  try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('bistro-theme')) || 'retro'; } catch (e) { document.documentElement.dataset.theme = 'retro'; }
+  let theme = 'retro';
+  try { theme = JSON.parse(localStorage.getItem('bistro-theme')); } catch (e) { /* 忽略 */ }
+  document.documentElement.dataset.theme = theme === 'bistro' ? 'bistro' : 'retro';
 </script>
 <style>
 {{font_face}}
 :root {
   color-scheme: light;
-  --bg: #faf7f2; --surface: #ffffff; --surface-2: #f3eee6; --text: #1f1b16; --muted: #6f675e;
-  --border: #ebe4da; --accent: #d9480f; --accent-text: #ffffff; --soft: #fff0e6;
-  --shadow: 0 1px 2px rgba(31, 27, 22, .05), 0 6px 20px rgba(31, 27, 22, .06);
+  /* 默认配色 = 复古街机；冬日小酒馆在下面覆盖。只有浅色，不跟随系统深色模式 */
+  --bg: #f6edd6; --surface: #fffaf0; --surface-2: #efe3c4; --text: #22201c; --muted: #6b6150;
+  --border: #dccca6; --accent: #1f6f6a; --accent-text: #ffffff; --soft: #f9e3a1;
+  --ink: #22201c; --pop: #f2c94c; --pop-text: #22201c; --hl: #f2c94c; --shadow: 3px 3px 0 var(--ink);
   --font: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #15120f; --surface: #211d18; --surface-2: #2a251f; --text: #f2ede6; --muted: #a79e93;
-    --border: #353029; --accent: #ff8a4c; --accent-text: #1a0f08; --soft: #33241a; --shadow: none;
-  }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -242,7 +238,6 @@ button { cursor: pointer; }
 .hero { position: relative; overflow: hidden; }
 .hero-inner { position: relative; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-.hero-invert { display: none; }
 
 .btn { border: 1px solid transparent; border-radius: 999px; padding: 8px 16px; font-weight: 600; white-space: nowrap; }
 .btn-primary { background: var(--accent); color: var(--accent-text); }
@@ -437,20 +432,6 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
 #dish-cook[aria-pressed="true"] { background: var(--soft); color: var(--accent); border-color: var(--accent); }
 
 /* ===== 主题：复古街机（retro） ===== */
-:root[data-theme="retro"] {
-  color-scheme: light;
-  --bg: #f6edd6; --surface: #fffaf0; --surface-2: #efe3c4; --text: #22201c; --muted: #6b6150;
-  --border: #dccca6; --accent: #1f6f6a; --accent-text: #ffffff; --soft: #f9e3a1;
-  --ink: #22201c; --pop: #f2c94c; --pop-text: #22201c; --hl: #f2c94c; --shadow: 3px 3px 0 var(--ink);
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="retro"] {
-    color-scheme: dark;
-    --bg: #1c1a15; --surface: #27241d; --surface-2: #312c22; --text: #f3ead2; --muted: #b3a78c;
-    --border: #3d3628; --accent: #4fb3a9; --accent-text: #0f201e; --soft: #3d3420;
-    --ink: #000000; --hl: #8a6d1f;
-  }
-}
 [data-theme="retro"] .hero {
   background: radial-gradient(color-mix(in srgb, var(--text) 13%, transparent) 1.2px, transparent 1.6px) 0 0 / 14px 14px, var(--bg);
   border-bottom: 2px solid var(--ink);
@@ -476,21 +457,12 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
 [data-theme="retro"] .cl-note { background: color-mix(in srgb, var(--pop) 25%, transparent); border-left-color: var(--pop); }
 @media (min-width: 601px) { [data-theme="retro"] .card { border: 2px solid var(--ink); } }
 
-/* ===== 主题：冬日小酒馆（bistro）：酒红头部 + 红白格子边 + 大雪花 ===== */
+/* ===== 主题：冬日小酒馆（bistro）：酒红头部 + 红白格子边 + 散落的雪花 ===== */
 :root[data-theme="bistro"] {
-  color-scheme: light;
   --bg: #f7f1e8; --surface: #fffdf9; --surface-2: #efe5d6; --text: #2a1a1a; --muted: #77615c;
   --border: #e6d9c6; --accent: #7a1f2b; --accent-text: #ffffff; --soft: #f3e1e1;
   --shadow: 0 2px 12px rgba(42, 26, 26, .06); --wine: #7a1f2b; --snow: #f7f1e8;
 }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="bistro"] {
-    color-scheme: dark;
-    --bg: #181112; --surface: #221819; --surface-2: #2c2021; --text: #f3e9e3; --muted: #b5a29c;
-    --border: #3a2a2b; --accent: #e0707e; --accent-text: #2a0d12; --soft: #3a2226; --shadow: none;
-  }
-}
-:root { --flake: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-100 -100 200 200'><g fill='none' stroke='black' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'><path id='a' d='M0-8V-94M0-34L-20-52M0-34L20-52M0-60L-15-74M0-60L15-74M0-82L-8-90M0-82L8-90'/><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/><use href='%23a' transform='rotate(180)'/><use href='%23a' transform='rotate(240)'/><use href='%23a' transform='rotate(300)'/><path d='M0-18L15.6-9V9L0 18L-15.6 9V-9Z'/></g></svg>"); }
 [data-theme="bistro"] .hero { background: var(--wine); padding-bottom: 14px; }
 [data-theme="bistro"] .hero::after {  /* 底部两排红白格子，像桌布边 */
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 14px;
@@ -499,18 +471,10 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
 [data-theme="bistro"] .brand { color: var(--snow); }
 [data-theme="bistro"] .tagline { color: #e9c9c9; }
 [data-theme="bistro"] .hero-actions .btn { background: var(--snow); color: var(--wine); border-color: var(--snow); }
-/* 雪花画在头部右侧；上面再叠一层同样的头部内容，用雪花形状裁剪并反色，压到雪花的文字就变成酒红色 */
-[data-theme="bistro"] .hero-inner:not(.hero-invert)::before {
-  content: ''; position: absolute; right: 0; top: 50%; width: min(45%, 300px); aspect-ratio: 1; transform: translateY(-50%);
-  background: var(--snow); -webkit-mask: var(--flake) center / contain no-repeat; mask: var(--flake) center / contain no-repeat;
-  pointer-events: none;  /* 雪花盖住按钮时，点击仍然穿透到按钮 */
+[data-theme="bistro"] .hero::before {  /* 头部散落的小雪花，画在文字下面，不挡点击 */
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='180' viewBox='0 0 320 180'><defs><g id='a'><path d='M0-8V-94M0-34L-20-52M0-34L20-52M0-60L-15-74M0-60L15-74M0-82L-8-90M0-82L8-90'/></g><g id='f' fill='none' stroke='%23f7f1e8' stroke-width='11' stroke-linecap='round' stroke-linejoin='round'><use href='%23a'/><use href='%23a' transform='rotate(60)'/><use href='%23a' transform='rotate(120)'/><use href='%23a' transform='rotate(180)'/><use href='%23a' transform='rotate(240)'/><use href='%23a' transform='rotate(300)'/></g></defs><use href='%23f' opacity='0.6' transform='translate(28 30) scale(0.140) rotate(0)'/><use href='%23f' opacity='0.45' transform='translate(105 78) scale(0.070) rotate(15)'/><use href='%23f' opacity='0.5' transform='translate(178 24) scale(0.100) rotate(30)'/><use href='%23f' opacity='0.75' transform='translate(258 66) scale(0.180) rotate(10)'/><use href='%23f' opacity='0.45' transform='translate(58 128) scale(0.090) rotate(20)'/><use href='%23f' opacity='0.6' transform='translate(150 146) scale(0.150) rotate(0)'/><use href='%23f' opacity='0.4' transform='translate(226 124) scale(0.060) rotate(25)'/><use href='%23f' opacity='0.45' transform='translate(306 150) scale(0.080) rotate(5)'/><use href='%23f' opacity='0.35' transform='translate(312 14) scale(0.050) rotate(0)'/><use href='%23f' opacity='0.35' transform='translate(128 18) scale(0.045) rotate(10)'/><use href='%23f' opacity='0.3' transform='translate(20 86) scale(0.040) rotate(0)'/><use href='%23f' opacity='0.3' transform='translate(200 96) scale(0.040) rotate(0)'/></svg>") 0 0 / 320px 180px repeat;
 }
-[data-theme="bistro"] .hero-invert {
-  display: flex; position: absolute; top: 0; left: 0; right: 0; z-index: 1; pointer-events: none;
-  -webkit-mask: var(--flake) right center / min(45%, 300px) auto no-repeat; mask: var(--flake) right center / min(45%, 300px) auto no-repeat;
-}
-[data-theme="bistro"] .hero-invert :is(.brand, .tagline) { color: var(--wine); }
-[data-theme="bistro"] .hero-invert .hero-actions .btn { background: var(--wine); color: var(--snow); border-color: var(--wine); }
 [data-theme="bistro"] :is(.dish-name, .cat-title, .sheet h2, .checklist h3) { font-family: 'Songti SC', 'Noto Serif SC', 'STSong', Georgia, serif; }
 [data-theme="bistro"] .rail { background: var(--surface-2); }
 [data-theme="bistro"] .fab { background: var(--surface); color: var(--accent); border: 2px solid var(--accent); }
@@ -906,14 +870,7 @@ dialog.sheet::backdrop { background: rgba(20, 16, 12, .45); }
   }
 
   // --- 主题：点「🎨 主题」轮流切换，保存在浏览器本地 ---
-  const THEMES = [['retro', '复古街机'], ['bistro', '冬日小酒馆'], ['classic', '经典橙']];
-  const heroInner = document.querySelector('.hero-inner');
-  const invert = heroInner.cloneNode(true);  // 冬日小酒馆的雪花反色层
-  invert.classList.add('hero-invert');
-  invert.setAttribute('aria-hidden', 'true');
-  invert.inert = true;
-  invert.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
-  heroInner.after(invert);
+  const THEMES = [['retro', '复古街机'], ['bistro', '冬日小酒馆']];
   $('theme').addEventListener('click', () => {
     const i = THEMES.findIndex(t => t[0] === document.documentElement.dataset.theme);
     const [key, label] = THEMES[(i + 1) % THEMES.length];
